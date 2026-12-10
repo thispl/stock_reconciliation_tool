@@ -22,6 +22,16 @@ if (flutterVersionName == null) {
     flutterVersionName = '1.0'
 }
 
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('key.properties')
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withReader('UTF-8') { reader ->
+        keystoreProperties.load(reader)
+    }
+}
+def uploadKeystoreFile = keystoreProperties['storeFile'] ? new File(keystoreProperties['storeFile']) : null
+def useUploadKeystore = uploadKeystoreFile?.exists() == true
+
 android {
     namespace "com.example.stock_reconcile"
     ndkVersion = "25.1.8937393"
@@ -52,22 +62,18 @@ android {
         versionName flutterVersionName
     }
     signingConfigs {
-        release {
-            keyAlias 'upload'
-            keyPassword '1234@Teampro'
-            storeFile file('C:/TeamPRO/stock_reconciliation_tool-master_new/stock_reconciliation_tool-master/android/upload-keystore.jks')
-            storePassword '1234@Teampro'
-            // keyAlias keystoreProperties['keyAlias']
-            // keyPassword keystoreProperties['keyPassword']
-            // storeFile file(keystoreProperties['storeFile'])
-            // storePassword keystoreProperties['storePassword']
+        if (useUploadKeystore) {
+            release {
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+                storeFile uploadKeystoreFile
+                storePassword keystoreProperties['storePassword']
+            }
         }
     }
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig signingConfigs.release
+            signingConfig useUploadKeystore ? signingConfigs.release : signingConfigs.debug
         }
     }
 }
