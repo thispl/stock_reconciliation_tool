@@ -10,7 +10,7 @@ on:
 
 jobs:
   build-apk:
-    name: Build debug APK
+    name: Build release APK
     runs-on: ubuntu-latest
 
     steps:
@@ -33,12 +33,12 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build debug APK
-        run: flutter build apk --debug
+      - name: Build release APK
+        run: flutter build apk --release
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: stock-reconcile-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: stock-reconcile-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
