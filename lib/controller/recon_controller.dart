@@ -24,6 +24,7 @@ class ReconController extends GetxController {
   var is_valid_item = false.obs;
   var item_code = ''.obs;
   var isLoading = true.obs;
+  var isProcessingScan = false.obs;
   ReconService reconService = Get.put(ReconService());
   var reconList = <ReconModel>[].obs;
   var scanned_text = ''.obs;
@@ -65,34 +66,36 @@ class ReconController extends GetxController {
     }
   }
 
-  void scanBarcode(String scantype, String scannedData) async {
+  Future<bool> scanBarcode(String scantype, String scannedData) async {
     try {
       // HoneywellScanner honeywellScanner = HoneywellScanner();
       // var result = await BarcodeScanner.scan();
+      final code = scannedData.trim();
       if (scantype == 'warehouse') {
         // warehouse.value = result.rawContent;
-        var isValid = await reconService.checkWarehouse(scannedData);
-        if (isValid == 1) {
-          is_valid_warehouse(true);
-        } else {
-          is_valid_warehouse(false);
-        }
+        warehouse.value = code;
+        var isValid = await reconService.checkWarehouse(code);
+        is_valid_warehouse.value = isValid == 1;
+        return is_valid_warehouse.value;
       } else if (scantype == 'item') {
         // item_code.value = result.rawContent;
-        var isValid = await reconService.checkItem(scannedData);
-        if (isValid == 1) {
-          is_valid_item(true);
+        item_code.value = code;
+        var isValid = await reconService.checkItem(code);
+        is_valid_item.value = isValid == 1;
+        if (is_valid_item.value) {
           // stockQty.value =
           //     await reconService.getStockQty(item_code.value, warehouse.value);
 
-          itemName.value =
-              await reconService.getitemname(item_code.value, warehouse.value);
+          final name = await reconService.getitemname(code, warehouse.value);
+          itemName.value = name?.toString() ?? '';
         } else {
-          is_valid_item(false);
+          itemName.value = '';
         }
+        return is_valid_item.value;
       }
     } catch (e) {
       print(e);
     }
+    return false;
   }
 }

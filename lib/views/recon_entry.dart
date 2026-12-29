@@ -18,6 +18,100 @@ class ReconEntry extends StatelessWidget {
   TextEditingController physicalQty = TextEditingController();
   TextEditingController reenterQty = TextEditingController();
 
+  void resetItemEntry() {
+    itemCode.clear();
+    physicalQty.clear();
+    reenterQty.clear();
+    recon.item_code.value = '';
+    recon.is_valid_item.value = false;
+    recon.itemName.value = '';
+    recon.stockQty.value = 0;
+  }
+
+  Future<void> submitRack(BuildContext context, String value) async {
+    if (recon.isProcessingScan.value) return;
+
+    final rack = value.trim();
+    warehouse.text = rack;
+    resetItemEntry();
+    recon.warehouse.value = rack;
+    recon.is_valid_warehouse.value = false;
+
+    if (rack.isEmpty) {
+      warehouseFocus.requestFocus();
+      return;
+    }
+
+    bool isValid = false;
+    recon.isProcessingScan.value = true;
+    try {
+      isValid = await recon.scanBarcode('warehouse', rack);
+    } finally {
+      recon.isProcessingScan.value = false;
+    }
+
+    if (!context.mounted) return;
+
+    if (isValid) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) itemCodeFocus.requestFocus();
+      });
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        warehouseFocus.requestFocus();
+        warehouse.selection =
+            TextSelection(baseOffset: 0, extentOffset: rack.length);
+      });
+    }
+  }
+
+  Future<void> submitItem(BuildContext context, String value) async {
+    if (recon.isProcessingScan.value) return;
+
+    if (!recon.is_valid_warehouse.value) {
+      warehouseFocus.requestFocus();
+      return;
+    }
+
+    final item = value.trim();
+    itemCode.text = item;
+    physicalQty.clear();
+    reenterQty.clear();
+    recon.item_code.value = item;
+    recon.is_valid_item.value = false;
+    recon.itemName.value = '';
+    recon.stockQty.value = 0;
+
+    if (item.isEmpty) {
+      itemCodeFocus.requestFocus();
+      return;
+    }
+
+    bool isValid = false;
+    recon.isProcessingScan.value = true;
+    try {
+      isValid = await recon.scanBarcode('item', item);
+    } finally {
+      recon.isProcessingScan.value = false;
+    }
+
+    if (!context.mounted) return;
+
+    if (isValid) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) physicalQtyFocus.requestFocus();
+      });
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        itemCodeFocus.requestFocus();
+        itemCode.selection =
+            TextSelection(baseOffset: 0, extentOffset: item.length);
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final ReconModel reconModel = Get.arguments;
@@ -93,13 +187,11 @@ class ReconEntry extends StatelessWidget {
                         ),
                         TextFormField(
                           focusNode: warehouseFocus,
-                          onFieldSubmitted: (text) {
-                            recon.scanBarcode('warehouse', warehouse.text);
-                            recon.warehouse.value = warehouse.text;
-                            recon.update();
-                            FocusScope.of(context).requestFocus(
-                                itemCodeFocus); // Move focus to itemCode
-                          },
+                          enabled: !recon.isProcessingScan.value,
+                          textInputAction: TextInputAction.next,
+                          onEditingComplete: () =>
+                              submitRack(context, warehouse.text),
+                          onFieldSubmitted: (text) => submitRack(context, text),
                           controller: warehouse,
                           decoration: InputDecoration(
                             labelText: 'Rack',
@@ -119,13 +211,15 @@ class ReconEntry extends StatelessWidget {
                                     ),
                                 GetBuilder<ReconController>(
                                   init: ReconController(),
-                                  builder: (recon) {
+                                  builder: (_) {
                                     return IconButton(
                                       icon: const Icon(Icons.clear),
                                       onPressed: () {
                                         warehouse.clear();
                                         recon.warehouse.value = '';
                                         recon.is_valid_warehouse.value = false;
+                                        resetItemEntry();
+                                        warehouseFocus.requestFocus();
                                         recon.update();
                                       },
                                     );
@@ -137,13 +231,11 @@ class ReconEntry extends StatelessWidget {
                         ),
                         TextFormField(
                           focusNode: itemCodeFocus,
-                          onFieldSubmitted: (text) {
-                            recon.scanBarcode('item', itemCode.text);
-                            recon.item_code.value = itemCode.text;
-                            recon.update();
-                            FocusScope.of(context).requestFocus(
-                                physicalQtyFocus); // Move focus to physicalQty
-                          },
+                          enabled: !recon.isProcessingScan.value,
+                          textInputAction: TextInputAction.next,
+                          onEditingComplete: () =>
+                              submitItem(context, itemCode.text),
+                          onFieldSubmitted: (text) => submitItem(context, text),
                           controller: itemCode,
                           decoration: InputDecoration(
                             labelText: 'Item',
@@ -165,8 +257,13 @@ class ReconEntry extends StatelessWidget {
                                   icon: const Icon(Icons.clear),
                                   onPressed: () {
                                     itemCode.clear();
+                                    physicalQty.clear();
+                                    reenterQty.clear();
                                     recon.item_code.value = '';
                                     recon.is_valid_item.value = false;
+                                    recon.itemName.value = '';
+                                    recon.stockQty.value = 0;
+                                    itemCodeFocus.requestFocus();
                                     recon.update();
                                   },
                                 ),
